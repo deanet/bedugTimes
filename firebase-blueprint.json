@@ -1,0 +1,27 @@
+{
+  "entities": {
+    "DownloadStats": {
+      "title": "DownloadStats",
+      "description": "Tracks the aggregate number of bedugTimes DMG downloads across all visitors.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "description": "Monotonically increasing total download count."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest recorded download."
+        }
+      },
+      "required": ["count", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/stats/{statId}": {
+      "schema": { "$ref": "#/entities/DownloadStats" },
+      "description": "Stores public aggregate counters such as /stats/downloads."
+    }
+  }
+}

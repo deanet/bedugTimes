@@ -1,0 +1,6 @@
+{
+  "name": "Adzan untuk macOS",
+  "description": "Aplikasi Jadwal Adzan & Waktu Sholat native macOS bergaya menu bar berdasarkan jadwal resmi Kemenag RI, lengkap dengan pratinjau interaktif dan skrip pembangun Adzan.dmg.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
