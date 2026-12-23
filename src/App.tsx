@@ -11,7 +11,12 @@ import {
   X,
 } from 'lucide-react';
 import { MacOSPreview } from './components/MacOSPreview';
-import { APP_VERSION, DMG_FILENAME, downloadDmgFile } from './lib/buildScriptGenerator';
+import {
+  APP_VERSION,
+  DMG_DOWNLOAD_URL,
+  DMG_FILENAME,
+  DMG_FILE_SIZE_LABEL,
+} from './lib/buildScriptGenerator';
 import { incrementDownloadCount, subscribeDownloadCount } from './lib/firebase';
 
 const QRIS_IMAGE_PATH = '/assets/aistudio/Kode_a7e40cd8.png';
@@ -155,7 +160,6 @@ export default function App() {
 
   const handleDownloadDmg = async () => {
     setDownloadState('downloading');
-    downloadDmgFile();
 
     // Optimistic UI bump while Firestore transaction commits
     setDownloadCount((prev) => (prev === null ? 1 : prev + 1));
@@ -261,8 +265,10 @@ export default function App() {
               )}
             </button>
 
-            <button
-              type="button"
+            <a
+              href={DMG_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={handleDownloadDmg}
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
             >
@@ -272,7 +278,7 @@ export default function App() {
                 <Download className="h-3.5 w-3.5" />
               )}
               <span>{downloadState === 'done' ? 'Mengunduh .dmg' : 'Unduh Mac (.dmg)'}</span>
-            </button>
+            </a>
           </div>
         </div>
       </header>
@@ -316,8 +322,10 @@ export default function App() {
 
               {/* Primary Download Action + Buy Me a Coffee (QRIS & PayPal) */}
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <button
-                  type="button"
+                <a
+                  href={DMG_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={handleDownloadDmg}
                   className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                 >
@@ -331,7 +339,7 @@ export default function App() {
                       ? `${DMG_FILENAME} Diunduh`
                       : 'Unduh bedugTimes (.dmg)'}
                   </span>
-                </button>
+                </a>
 
                 <button
                   type="button"
@@ -363,7 +371,7 @@ export default function App() {
                 <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                   ·
                 </span>
-                <span className="font-mono tabular-nums">2,3 MB</span>
+                <span className="font-mono tabular-nums">{DMG_FILE_SIZE_LABEL}</span>
               </div>
 
               {downloadState === 'done' && (
@@ -372,8 +380,8 @@ export default function App() {
                   className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/12 dark:text-emerald-200"
                 >
                   Berkas <span className="font-mono font-medium">{DMG_FILENAME}</span> sedang
-                  diunduh. Buka file DMG dari folder Downloads untuk langsung memasang{' '}
-                  <strong>bedugTimes</strong> ke Mac Anda.
+                  diunduh. Buka file DMG dari folder Downloads, lalu seret{' '}
+                  <strong>bedugTimes.app</strong> ke folder <strong>Applications</strong>.
                 </div>
               )}
 
@@ -648,13 +656,15 @@ export default function App() {
               <span>PayPal</span>
               <ArrowUpRight className="h-3 w-3" />
             </a>
-            <button
-              type="button"
+            <a
+              href={DMG_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={handleDownloadDmg}
               className="font-semibold text-emerald-700 hover:text-emerald-800 transition-colors dark:text-emerald-400 dark:hover:text-emerald-300"
             >
               Unduh {DMG_FILENAME}
-            </button>
+            </a>
           </div>
         </div>
       </footer>
