@@ -2782,8 +2782,10 @@ echo ""
 
 export const APP_VERSION = '1.2.0';
 export const DMG_FILENAME = `bedugTimes-${APP_VERSION}.dmg`;
+export const DMG_LATEST_FILENAME = 'bedugTimes.dmg';
 export const DMG_FILE_SIZE_LABEL = '11,2 MB';
-export const DMG_DOWNLOAD_URL = `https://github.com/deanet/bedugTimes/releases/download/v${APP_VERSION}/${DMG_FILENAME}`;
+export const DMG_LATEST_DOWNLOAD_URL = `https://github.com/deanet/bedugTimes/releases/latest/download/${DMG_LATEST_FILENAME}`;
+export const DMG_DOWNLOAD_URL = `https://github.com/deanet/bedugTimes/releases/latest/download/${DMG_FILENAME}`;
 
 function writeAscii(target: Uint8Array, offset: number, text: string): void {
   for (let i = 0; i < text.length; i++) {

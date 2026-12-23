@@ -12,11 +12,10 @@ import {
 } from 'lucide-react';
 import { MacOSPreview } from './components/MacOSPreview';
 import {
-  APP_VERSION,
-  DMG_DOWNLOAD_URL,
-  DMG_FILENAME,
-  DMG_FILE_SIZE_LABEL,
-} from './lib/buildScriptGenerator';
+  DEFAULT_RELEASE,
+  fetchLatestGithubRelease,
+  type LatestReleaseInfo,
+} from './lib/githubRelease';
 import { incrementDownloadCount, subscribeDownloadCount } from './lib/firebase';
 
 const QRIS_IMAGE_PATH = '/assets/aistudio/Kode_a7e40cd8.png';
@@ -103,6 +102,15 @@ export default function App() {
   const [downloadCount, setDownloadCount] = useState<number | null>(null);
   const [justIncremented, setJustIncremented] = useState(false);
   const [qrisModalOpen, setQrisModalOpen] = useState(false);
+  const [release, setRelease] = useState<LatestReleaseInfo>(DEFAULT_RELEASE);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchLatestGithubRelease(controller.signal).then((latest) => {
+      setRelease(latest);
+    });
+    return () => controller.abort();
+  }, []);
 
   // Sync light/dark class on <html> and persist preference
   useEffect(() => {
@@ -266,7 +274,7 @@ export default function App() {
             </button>
 
             <a
-              href={DMG_DOWNLOAD_URL}
+              href={release.downloadUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleDownloadDmg}
@@ -294,7 +302,7 @@ export default function App() {
             {/* Left Editorial Proposition */}
             <div className="lg:col-span-5 lg:pt-2">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                bedugTimes v{APP_VERSION} · Area Kecamatan · Kemenag RI · macOS 14+
+                bedugTimes v{release.version} · Area Kecamatan · Kemenag RI · macOS 14+
               </p>
 
               <h1
@@ -315,7 +323,7 @@ export default function App() {
                 adzan, dan <strong className="text-slate-900 dark:text-white">Tanggalan Hijriyah</strong>.
                 Cukup unduh{' '}
                 <span className="font-mono text-sm text-slate-800 dark:text-slate-200">
-                  {DMG_FILENAME}
+                  {release.filename}
                 </span>
                 , pasang, lalu langsung pakai.
               </p>
@@ -323,7 +331,7 @@ export default function App() {
               {/* Primary Download Action + Buy Me a Coffee (QRIS & PayPal) */}
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <a
-                  href={DMG_DOWNLOAD_URL}
+                  href={release.downloadUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleDownloadDmg}
@@ -336,8 +344,8 @@ export default function App() {
                   )}
                   <span>
                     {downloadState === 'done'
-                      ? `${DMG_FILENAME} Diunduh`
-                      : 'Unduh bedugTimes (.dmg)'}
+                      ? `${release.filename} Diunduh`
+                      : `Unduh ${release.filename}`}
                   </span>
                 </a>
 
@@ -371,7 +379,7 @@ export default function App() {
                 <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                   ·
                 </span>
-                <span className="font-mono tabular-nums">{DMG_FILE_SIZE_LABEL}</span>
+                <span className="font-mono tabular-nums">{release.fileSizeLabel}</span>
               </div>
 
               {downloadState === 'done' && (
@@ -379,7 +387,7 @@ export default function App() {
                   role="status"
                   className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/12 dark:text-emerald-200"
                 >
-                  Berkas <span className="font-mono font-medium">{DMG_FILENAME}</span> sedang
+                  Berkas <span className="font-mono font-medium">{release.filename}</span> sedang
                   diunduh. Buka file DMG dari folder Downloads, lalu seret{' '}
                   <strong>bedugTimes.app</strong> ke folder <strong>Applications</strong>.
                 </div>
@@ -657,13 +665,13 @@ export default function App() {
               <ArrowUpRight className="h-3 w-3" />
             </a>
             <a
-              href={DMG_DOWNLOAD_URL}
+              href={release.downloadUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleDownloadDmg}
               className="font-semibold text-emerald-700 hover:text-emerald-800 transition-colors dark:text-emerald-400 dark:hover:text-emerald-300"
             >
-              Unduh {DMG_FILENAME}
+              Unduh {release.filename}
             </a>
           </div>
         </div>

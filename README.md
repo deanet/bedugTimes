@@ -4,7 +4,7 @@ Aplikasi Menu Bar native untuk **macOS 14 Sonoma ke atas** (Universal Binary: Ap
 
 ## Unduh Langsung
 
-- **macOS Universal Installer (v1.2.0, 11,2 MB):** [Unduh bedugTimes-1.2.0.dmg](https://github.com/deanet/bedugTimes/releases/download/v1.2.0/bedugTimes-1.2.0.dmg)
+- **macOS Universal Installer (Rilis Terbaru):** [Unduh bedugTimes (.dmg) dari GitHub Releases](https://github.com/deanet/bedugTimes/releases/latest)
 
 ## Fitur Utama
 

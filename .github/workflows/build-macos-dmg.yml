@@ -12,7 +12,7 @@ on:
           - macos-15-intel
           - macos-15
       create_release:
-        description: 'Buat GitHub Release otomatis (v1.2.0)'
+        description: 'Buat GitHub Release otomatis sesuai versi terbaru'
         required: false
         default: true
         type: boolean
@@ -35,9 +35,16 @@ jobs:
         with:
           node-version: 20
 
-      - name: Export native macOS build script
+      - name: Export native macOS build script and resolve version
+        id: meta
         run: |
-          npx --yes tsx -e "import fs from 'fs'; import { generateBuildShellScript } from './src/lib/buildScriptGenerator'; fs.writeFileSync('build-bedugtimes.sh', generateBuildShellScript(), { mode: 0o755 });"
+          npx --yes tsx -e "import fs from 'fs'; import { APP_VERSION, generateBuildShellScript } from './src/lib/buildScriptGenerator'; fs.writeFileSync('build-bedugtimes.sh', generateBuildShellScript(), { mode: 0o755 }); fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + APP_VERSION + '\n');"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v$(grep '^version=' "$GITHUB_OUTPUT" | cut -d= -f2)"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Compile Universal bedugTimes.app (Apple Silicon + Intel) and package DMG
         env:
@@ -47,19 +54,19 @@ jobs:
         run: |
           bash ./build-bedugtimes.sh
           mkdir -p dist-dmg
-          cp "${HOME}/Desktop/bedugTimes-"*.dmg dist-dmg/
+          cp "${HOME}/Desktop/bedugTimes-"*.dmg dist-dmg/bedugTimes.dmg
           ls -lh dist-dmg/
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: bedugTimes-macos-dmg
-          path: dist-dmg/*.dmg
+          path: dist-dmg/bedugTimes.dmg
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.create_release == true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.2.0' }}
-          name: bedugTimes v1.2.0 (macOS Universal DMG)
-          files: dist-dmg/*.dmg
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: bedugTimes ${{ steps.meta.outputs.tag }} (macOS Universal DMG)
+          files: dist-dmg/bedugTimes.dmg

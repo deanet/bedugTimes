@@ -17,4 +17,4 @@
 - **Mode Offline**: Menyimpan cache jadwal 1 bulan secara lokal dan dilengkapi rumus falak offline agar pengingat tetap berjalan tanpa internet.
 
 ## Unduhan
-- Installer macOS Universal (Apple Silicon & Intel, 11,2 MB): `https://github.com/deanet/bedugTimes/releases/download/v1.2.0/bedugTimes-1.2.0.dmg`
+- Installer macOS Universal (Apple Silicon & Intel, 11,2 MB): `https://github.com/deanet/bedugTimes/releases/latest/download/bedugTimes.dmg`
