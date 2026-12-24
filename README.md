@@ -10,13 +10,13 @@ Aplikasi Menu Bar native untuk **macOS 14 Sonoma ke atas** (Universal Binary: Ap
 
 - **Menu Bar Native Tanpa Ikon Dock:** Berjalan ringan di Menu Bar dengan pilihan tampilan nama sholat berikutnya, hitung mundur, tanggal Hijriyah, atau ikon saja. Panel dapat dibuka cepat lewat pintasan keyboard global `Option + A`.
 - **Akurasi Area Kecamatan & Standar Kemenag RI:** Pencarian ribuan Kecamatan di Indonesia berdasarkan koordinat akurat, metode perhitungan Kemenag RI (Subuh 20 derajat, Isya 18 derajat), opsi Ihtiyat +2 menit, pilihan Madzhab Syafi'i atau Hanafi, serta koreksi menit manual per waktu sholat.
-- **Audio Adzan Subuh (Fajr), Adzan Mesir & Sholawat Tarhim:** Dilengkapi pengaturan audio terpisah untuk Adzan Subuh (Fajr) dan Adzan Mesir (Dzuhur hingga Isya), pengingat Sholawat Tarhim otomatis (5, 10, atau 15 menit sebelum adzan), nada bawaan macOS, mode bisu, serta dukungan file `.mp3` / `.m4a` lokal.
+- **Audio Adzan Subuh (Fajr), Adzan Mesir & Sholawat Tarhim:** Dilengkapi pengaturan audio terpisah untuk Adzan Subuh (Fajr) dan Adzan Mesir (Dzuhur hingga Isya), pengingat Sholawat Tarhim otomatis (5, 10, atau 15 menit sebelum adzan), mode bisu, serta dukungan file `.mp3` / `.m4a` lokal.
 - **Tanggalan Hijriyah Interaktif:** Kalender Hijriyah berdampingan dengan tanggal Masehi, penanda Puasa Ayyamul Bidh, koreksi +-2 hari, dan jadwal sholat per tanggal.
 - **Berjalan Offline:** Cache jadwal sholat 1 bulan tersimpan lokal di Mac dan dilengkapi perhitungan falak offline.
 
 ## Cara Pasang di macOS
 
-1. Unduh file `bedugTimes-1.2.0.dmg` dari tautan rilis di atas.
+1. Unduh file `bedugTimes.dmg` dari tautan rilis di atas.
 2. Buka file DMG tersebut, lalu seret **bedugTimes.app** ke folder **Applications**.
 3. Saat membuka pertama kali, jika macOS menampilkan peringatan pengembang tidak dikenal (karena aplikasi memakai ad-hoc signing), buka **System Settings > Privacy & Security** lalu klik **Open Anyway**, atau jalankan perintah berikut di Terminal:
    ```bash

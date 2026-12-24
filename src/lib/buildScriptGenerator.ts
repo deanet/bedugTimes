@@ -262,13 +262,12 @@ struct HijriCalendarCell: Identifiable, Sendable {
 }
 
 enum AudioMode: String, CaseIterable, Identifiable, Sendable {
-    case adzanDefault, system, custom, mute
+    case adzanDefault, custom, mute
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .adzanDefault: return "Mesir"
-        case .system: return "macOS"
         case .custom: return "File"
         case .mute: return "Bisu"
         }
@@ -276,14 +275,13 @@ enum AudioMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum FajrAudioMode: String, CaseIterable, Identifiable, Sendable {
-    case defaultFajr, custom, followRegular, mute
+    case defaultFajr, custom, mute
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .defaultFajr: return "Subuh"
         case .custom: return "File"
-        case .followRegular: return "Sama"
         case .mute: return "Bisu"
         }
     }
@@ -625,19 +623,14 @@ struct PrayerEngine {
 final class AdzanAudioController: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var isPlaying = false
     private var audioPlayer: AVAudioPlayer?
-    private var activeSound: NSSound?
-
-    static let systemSounds = ["Glass", "Ping", "Hero", "Purr", "Sosumi"]
 
     func stop() {
         audioPlayer?.stop()
         audioPlayer = nil
-        activeSound?.stop()
-        activeSound = nil
         isPlaying = false
     }
 
-    private func playFileURL(_ url: URL, fallbackSystemSound: String) {
+    private func playFileURL(_ url: URL) {
         do {
             let player = try AVAudioPlayer(contentsOf: url)
             player.delegate = self
@@ -645,97 +638,62 @@ final class AdzanAudioController: NSObject, ObservableObject, AVAudioPlayerDeleg
             audioPlayer = player
             isPlaying = player.play()
         } catch {
-            play(mode: .system, systemSoundName: fallbackSystemSound, customAudioURL: nil)
+            isPlaying = false
+            audioPlayer = nil
         }
     }
 
-    func play(mode: AudioMode, systemSoundName: String, customAudioURL: URL?) {
+    func play(mode: AudioMode, customAudioURL: URL?) {
         stop()
         switch mode {
         case .mute:
             return
         case .adzanDefault:
             if let bundled = Bundle.main.url(forResource: "adzan-reguler", withExtension: "mp3") {
-                playFileURL(bundled, fallbackSystemSound: systemSoundName)
-            } else {
-                play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
-            }
-        case .system:
-            if let sound = NSSound(named: NSSound.Name(systemSoundName)) ?? NSSound(named: NSSound.Name("Glass")) {
-                activeSound = sound
-                isPlaying = true
-                sound.play()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
-                    if self?.activeSound === sound {
-                        self?.isPlaying = false
-                        self?.activeSound = nil
-                    }
-                }
+                playFileURL(bundled)
             }
         case .custom:
-            guard let url = customAudioURL, FileManager.default.fileExists(atPath: url.path) else {
-                play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
-                return
+            if let url = customAudioURL, FileManager.default.fileExists(atPath: url.path) {
+                playFileURL(url)
+            } else if let bundled = Bundle.main.url(forResource: "adzan-reguler", withExtension: "mp3") {
+                playFileURL(bundled)
             }
-            playFileURL(url, fallbackSystemSound: systemSoundName)
         }
     }
 
-    func playFajr(
-        fajrMode: FajrAudioMode,
-        regularMode: AudioMode,
-        systemSoundName: String,
-        customFajrURL: URL?,
-        customRegularURL: URL?
-    ) {
+    func playFajr(fajrMode: FajrAudioMode, customFajrURL: URL?) {
         stop()
         switch fajrMode {
         case .mute:
             return
-        case .followRegular:
-            play(mode: regularMode, systemSoundName: systemSoundName, customAudioURL: customRegularURL)
         case .defaultFajr:
             if let bundled = Bundle.main.url(forResource: "adzan-subuh", withExtension: "mp3") {
-                playFileURL(bundled, fallbackSystemSound: systemSoundName)
-            } else if let fallbackRegular = Bundle.main.url(forResource: "adzan-reguler", withExtension: "mp3") {
-                playFileURL(fallbackRegular, fallbackSystemSound: systemSoundName)
-            } else {
-                play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
+                playFileURL(bundled)
             }
         case .custom:
-            guard let url = customFajrURL, FileManager.default.fileExists(atPath: url.path) else {
-                if let bundled = Bundle.main.url(forResource: "adzan-subuh", withExtension: "mp3") {
-                    playFileURL(bundled, fallbackSystemSound: systemSoundName)
-                } else {
-                    play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
-                }
-                return
+            if let url = customFajrURL, FileManager.default.fileExists(atPath: url.path) {
+                playFileURL(url)
+            } else if let bundled = Bundle.main.url(forResource: "adzan-subuh", withExtension: "mp3") {
+                playFileURL(bundled)
             }
-            playFileURL(url, fallbackSystemSound: systemSoundName)
         }
     }
 
-    func playTarhim(mode: TarhimMode, systemSoundName: String, customTarhimURL: URL?) {
+    func playTarhim(mode: TarhimMode, customTarhimURL: URL?) {
         stop()
         switch mode {
         case .off:
             return
         case .defaultTarhim:
             if let bundled = Bundle.main.url(forResource: "sholawat-tarhim", withExtension: "mp3") {
-                playFileURL(bundled, fallbackSystemSound: systemSoundName)
-            } else {
-                play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
+                playFileURL(bundled)
             }
         case .custom:
-            guard let url = customTarhimURL, FileManager.default.fileExists(atPath: url.path) else {
-                if let bundled = Bundle.main.url(forResource: "sholawat-tarhim", withExtension: "mp3") {
-                    playFileURL(bundled, fallbackSystemSound: systemSoundName)
-                } else {
-                    play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
-                }
-                return
+            if let url = customTarhimURL, FileManager.default.fileExists(atPath: url.path) {
+                playFileURL(url)
+            } else if let bundled = Bundle.main.url(forResource: "sholawat-tarhim", withExtension: "mp3") {
+                playFileURL(bundled)
             }
-            playFileURL(url, fallbackSystemSound: systemSoundName)
         }
     }
 
@@ -890,9 +848,6 @@ final class AdzanStore: ObservableObject {
     @Published var audioMode: AudioMode {
         didSet { UserDefaults.standard.set(audioMode.rawValue, forKey: "adzan_audio_mode") }
     }
-    @Published var systemSoundName: String {
-        didSet { UserDefaults.standard.set(systemSoundName, forKey: "adzan_system_sound") }
-    }
     @Published var customAudioFileName: String? {
         didSet { UserDefaults.standard.set(customAudioFileName, forKey: "adzan_custom_audio_name") }
     }
@@ -1011,7 +966,6 @@ final class AdzanStore: ObservableObject {
 
         let rawAudio = defaults.string(forKey: "adzan_audio_mode") ?? AudioMode.adzanDefault.rawValue
         self.audioMode = AudioMode(rawValue: rawAudio) ?? .adzanDefault
-        self.systemSoundName = defaults.string(forKey: "adzan_system_sound") ?? "Glass"
         self.customAudioFileName = defaults.string(forKey: "adzan_custom_audio_name")
 
         let rawFajrAudio = defaults.string(forKey: "adzan_fajr_audio_mode") ?? FajrAudioMode.defaultFajr.rawValue
@@ -1286,21 +1240,15 @@ final class AdzanStore: ObservableObject {
     }
 
     func testSound() {
-        audioController.play(mode: audioMode, systemSoundName: systemSoundName, customAudioURL: customAudioURL)
+        audioController.play(mode: audioMode, customAudioURL: customAudioURL)
     }
 
     func testFajrSound() {
-        audioController.playFajr(
-            fajrMode: fajrAudioMode,
-            regularMode: audioMode,
-            systemSoundName: systemSoundName,
-            customFajrURL: customFajrAudioURL,
-            customRegularURL: customAudioURL
-        )
+        audioController.playFajr(fajrMode: fajrAudioMode, customFajrURL: customFajrAudioURL)
     }
 
     func testTarhim() {
-        audioController.playTarhim(mode: tarhimMode, systemSoundName: systemSoundName, customTarhimURL: customTarhimURL)
+        audioController.playTarhim(mode: tarhimMode, customTarhimURL: customTarhimURL)
     }
 
     func stopSound() {
@@ -1451,12 +1399,12 @@ final class AdzanStore: ObservableObject {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    private func sendNotification(title: String, body: String) {
+    private func sendNotification(title: String, body: String, muted: Bool = false) {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = audioMode == .mute ? nil : .default
+        content.sound = muted ? nil : .default
         let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)
     }
@@ -1475,9 +1423,10 @@ final class AdzanStore: ObservableObject {
                     triggeredAlerts.insert(tarhimId)
                     sendNotification(
                         title: "Sholawat Tarhim: \(tarhimMinutesBefore) Menit Menuju \(prayer.label)",
-                        body: "Waktu \(prayer.label) untuk Kec. \(selectedLocation.name) pukul \(hhmm) \(selectedLocation.tzShortLabel)."
+                        body: "Waktu \(prayer.label) untuk Kec. \(selectedLocation.name) pukul \(hhmm) \(selectedLocation.tzShortLabel).",
+                        muted: true
                     )
-                    audioController.playTarhim(mode: tarhimMode, systemSoundName: systemSoundName, customTarhimURL: customTarhimURL)
+                    audioController.playTarhim(mode: tarhimMode, customTarhimURL: customTarhimURL)
                 }
             }
 
@@ -1486,33 +1435,28 @@ final class AdzanStore: ObservableObject {
                 let preId = "\(todayKey)-\(prayer.rawValue)-pre-\(preReminderMinutes)"
                 if diff <= targetPre && diff > targetPre - 3 && !triggeredAlerts.contains(preId) {
                     triggeredAlerts.insert(preId)
+                    let isMuted = prayer == .subuh ? (fajrAudioMode == .mute) : (audioMode == .mute)
                     sendNotification(
                         title: "\(preReminderMinutes) Menit Menuju \(prayer.label)",
-                        body: "Waktu \(prayer.label) untuk Kec. \(selectedLocation.name) pukul \(hhmm) \(selectedLocation.tzShortLabel)."
+                        body: "Waktu \(prayer.label) untuk Kec. \(selectedLocation.name) pukul \(hhmm) \(selectedLocation.tzShortLabel).",
+                        muted: isMuted
                     )
-                    if audioMode == .system {
-                        audioController.play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
-                    }
                 }
             }
 
             let exactId = "\(todayKey)-\(prayer.rawValue)-exact"
             if diff <= 0 && diff > -3 && !triggeredAlerts.contains(exactId) {
                 triggeredAlerts.insert(exactId)
+                let isMuted = prayer == .subuh ? (fajrAudioMode == .mute) : (audioMode == .mute)
                 sendNotification(
                     title: "Masuk Waktu \(prayer.label)",
-                    body: "Saatnya sholat \(prayer.label) (\(hhmm) \(selectedLocation.tzShortLabel)) untuk Kec. \(selectedLocation.name)."
+                    body: "Saatnya sholat \(prayer.label) (\(hhmm) \(selectedLocation.tzShortLabel)) untuk Kec. \(selectedLocation.name).",
+                    muted: isMuted
                 )
                 if prayer == .subuh {
-                    audioController.playFajr(
-                        fajrMode: fajrAudioMode,
-                        regularMode: audioMode,
-                        systemSoundName: systemSoundName,
-                        customFajrURL: customFajrAudioURL,
-                        customRegularURL: customAudioURL
-                    )
+                    audioController.playFajr(fajrMode: fajrAudioMode, customFajrURL: customFajrAudioURL)
                 } else {
-                    audioController.play(mode: audioMode, systemSoundName: systemSoundName, customAudioURL: customAudioURL)
+                    audioController.play(mode: audioMode, customAudioURL: customAudioURL)
                 }
             }
         }
@@ -2171,20 +2115,6 @@ struct PopoverContentView: View {
                         Text("Default: Adzan Mesir untuk waktu Dzuhur, Ashar, Maghrib, dan Isya.")
                             .font(.system(size: 10.5))
                             .foregroundStyle(.secondary)
-                    } else if store.audioMode == .system {
-                        HStack {
-                            Text("Nada macOS")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Picker("", selection: $store.systemSoundName) {
-                                ForEach(AdzanAudioController.systemSounds, id: \.self) { name in
-                                    Text(name).tag(name)
-                                }
-                            }
-                            .labelsHidden()
-                            .frame(width: 108)
-                        }
                     } else if store.audioMode == .custom {
                         HStack(spacing: 8) {
                             Text(store.customAudioFileName ?? "Belum ada file dipilih")
@@ -2242,11 +2172,7 @@ struct PopoverContentView: View {
                     .labelsHidden()
 
                     if store.fajrAudioMode == .defaultFajr {
-                        Text("Default: Adzan Subuh (Fajr) khusus saat masuk waktu Subuh.")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.secondary)
-                    } else if store.fajrAudioMode == .followRegular {
-                        Text("Mengikuti pengaturan Suara Adzan reguler di atas.")
+                        Text("Default: Adzan Subuh (Fajr) khusus waktu Subuh dengan bacaan Ash-shalatu khairum minan naum.")
                             .font(.system(size: 10.5))
                             .foregroundStyle(.secondary)
                     } else if store.fajrAudioMode == .custom {
@@ -2274,7 +2200,7 @@ struct PopoverContentView: View {
                                 .padding(.vertical, 4)
                         }
                         .buttonStyle(.bordered)
-                        .disabled(store.fajrAudioMode == .mute || (store.fajrAudioMode == .followRegular && store.audioMode == .mute))
+                        .disabled(store.fajrAudioMode == .mute)
                         .contentShape(Rectangle())
 
                         Button {
@@ -2670,7 +2596,7 @@ set -euo pipefail
 
 APP_NAME="bedugTimes"
 BUNDLE_ID="com.dgprasetya.bedugtimes"
-VERSION="1.3.0"
+VERSION="1.3.1"
 DESKTOP_DIR="\${HOME}/Desktop"
 DMG_PATH="\${DESKTOP_DIR}/\${APP_NAME}-\${VERSION}.dmg"
 WORK_DIR="\$(mktemp -d /tmp/bedugtimes-macos-build.XXXXXX)"
@@ -2726,9 +2652,9 @@ cat > "\${APP_BUNDLE}/Contents/Info.plist" << 'EOF_PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.3.0</string>
+  <string>1.3.1</string>
   <key>CFBundleVersion</key>
-  <string>5</string>
+  <string>6</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>LSUIElement</key>
@@ -2959,7 +2885,7 @@ echo ""
 `;
 }
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.1';
 export const DMG_FILENAME = 'bedugTimes.dmg';
 export const DMG_LATEST_FILENAME = 'bedugTimes.dmg';
 export const DMG_FILE_SIZE_LABEL = '9,8 MB';

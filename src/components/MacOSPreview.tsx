@@ -52,7 +52,6 @@ import {
   ADZAN_REGULAR_URL,
   AudioMode,
   FajrAudioMode,
-  MacSystemSound,
   SHOLAWAT_TARHIM_URL,
   TarhimMode,
   soundController,
@@ -71,7 +70,6 @@ const HOTKEY_OPTIONS: Array<{ id: HotKeyId; label: string }> = [
   { id: 'commandShiftA', label: '⌘⇧A' },
 ];
 
-const SYSTEM_SOUNDS: MacSystemSound[] = ['Glass', 'Ping', 'Hero', 'Purr', 'Sosumi'];
 const DAY_HEADERS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
 const ADJUSTMENT_KEYS: Array<{ key: keyof PrayerAdjustments; label: string }> = [
@@ -151,7 +149,6 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
   const [hotKey, setHotKey] = useState<HotKeyId>('optionA');
   const [preReminderMinutes, setPreReminderMinutes] = useState<number>(10);
   const [audioMode, setAudioMode] = useState<AudioMode>('adzanDefault');
-  const [systemSound, setSystemSound] = useState<MacSystemSound>('Glass');
   const [customAudioName, setCustomAudioName] = useState<string | null>(null);
   const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(null);
   const [fajrAudioMode, setFajrAudioMode] = useState<FajrAudioMode>('defaultFajr');
@@ -372,24 +369,17 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
       setIsPlayingAudio(false);
       setPlayingTrackLabel(null);
     };
-    if (audioMode === 'adzanDefault') {
-      setPlayingTrackLabel('Adzan Mesir');
-      soundController.playAudioUrl(ADZAN_REGULAR_URL, onDone);
-    } else if (audioMode === 'custom' && customAudioUrl) {
+    if (audioMode === 'custom' && customAudioUrl) {
       setPlayingTrackLabel('Adzan Lokal');
       soundController.playAudioUrl(customAudioUrl, onDone);
     } else {
-      setPlayingTrackLabel(systemSound);
-      soundController.playSystemSound(systemSound, onDone);
+      setPlayingTrackLabel('Adzan Mesir');
+      soundController.playAudioUrl(ADZAN_REGULAR_URL, onDone);
     }
   };
 
   const handleTestFajrSound = () => {
     if (fajrAudioMode === 'mute') return;
-    if (fajrAudioMode === 'followRegular') {
-      handleTestSound();
-      return;
-    }
     setIsPlayingAudio(true);
     const onDone = () => {
       setIsPlayingAudio(false);
@@ -1305,11 +1295,10 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
                       {/* Suara Adzan (Dzuhur, Ashar, Maghrib, Isya) */}
                       <div className="space-y-2">
                         <span className="block font-medium">Suara Adzan (Dzuhur - Isya)</span>
-                        <div className={`grid grid-cols-4 gap-1 rounded-lg p-0.5 ${isDark ? 'bg-white/8' : 'bg-black/6'}`}>
+                        <div className={`grid grid-cols-3 gap-1 rounded-lg p-0.5 ${isDark ? 'bg-white/8' : 'bg-black/6'}`}>
                           {(
                             [
                               { id: 'adzanDefault', label: 'Mesir' },
-                              { id: 'system', label: 'macOS' },
                               { id: 'custom', label: 'File' },
                               { id: 'mute', label: 'Bisu' },
                             ] as Array<{ id: AudioMode; label: string }>
@@ -1337,28 +1326,6 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
                           <p className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             Default: Adzan Mesir untuk waktu Dzuhur, Ashar, Maghrib, dan Isya.
                           </p>
-                        )}
-
-                        {audioMode === 'system' && (
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Nada bawaan</span>
-                            <select
-                              value={systemSound}
-                              onChange={(e) => setSystemSound(e.target.value as MacSystemSound)}
-                              aria-label="Pilih nada bawaan macOS"
-                              className={`rounded-md border px-2 py-1 text-[11px] outline-none ${
-                                isDark
-                                  ? 'border-white/15 bg-neutral-800 text-white'
-                                  : 'border-black/12 bg-white text-slate-900'
-                              }`}
-                            >
-                              {SYSTEM_SOUNDS.map((snd) => (
-                                <option key={snd} value={snd}>
-                                  {snd}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
                         )}
 
                         {audioMode === 'custom' && (
@@ -1420,12 +1387,11 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
                       {/* Suara Adzan Subuh (Fajr) */}
                       <div className={`border-t pt-2.5 space-y-2 ${isDark ? 'border-white/10' : 'border-black/8'}`}>
                         <span className="block font-medium">Suara Adzan Subuh (Fajr)</span>
-                        <div className={`grid grid-cols-4 gap-1 rounded-lg p-0.5 ${isDark ? 'bg-white/8' : 'bg-black/6'}`}>
+                        <div className={`grid grid-cols-3 gap-1 rounded-lg p-0.5 ${isDark ? 'bg-white/8' : 'bg-black/6'}`}>
                           {(
                             [
                               { id: 'defaultFajr', label: 'Subuh' },
                               { id: 'custom', label: 'File' },
-                              { id: 'followRegular', label: 'Sama' },
                               { id: 'mute', label: 'Bisu' },
                             ] as Array<{ id: FajrAudioMode; label: string }>
                           ).map((mode) => (
@@ -1450,13 +1416,7 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
 
                         {fajrAudioMode === 'defaultFajr' && (
                           <p className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Default: Adzan Subuh (Fajr) khusus saat masuk waktu Subuh.
-                          </p>
-                        )}
-
-                        {fajrAudioMode === 'followRegular' && (
-                          <p className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Mengikuti pengaturan Suara Adzan reguler di atas.
+                            Default: Adzan Subuh (Fajr) khusus waktu Subuh dengan bacaan Ash-shalatu khairum minan naum.
                           </p>
                         )}
 
@@ -1489,10 +1449,7 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
                           <button
                             type="button"
                             onClick={handleTestFajrSound}
-                            disabled={
-                              fajrAudioMode === 'mute' ||
-                              (fajrAudioMode === 'followRegular' && audioMode === 'mute')
-                            }
+                            disabled={fajrAudioMode === 'mute'}
                             className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
                               isDark ? 'border-white/15 bg-white/8 hover:bg-white/14' : 'border-black/12 bg-white hover:bg-slate-50'
                             }`}

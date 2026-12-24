@@ -51,7 +51,7 @@ const CAPABILITIES = [
     number: '04.',
     title: 'Adzan Subuh (Fajr), Adzan Mesir & Sholawat Tarhim',
     description:
-      'Dilengkapi pengaturan audio terpisah untuk Adzan Subuh (Fajr), Adzan Mesir untuk waktu Dzuhur sampai Isya, serta Sholawat Tarhim yang bisa diatur 5, 10, atau 15 menit sebelum adzan. Mendukung nada bawaan macOS, mode bisu, dan file .mp3/.m4a lokal.',
+      'Dilengkapi pengaturan audio terpisah untuk Adzan Subuh (Fajr), Adzan Mesir untuk waktu Dzuhur sampai Isya, serta Sholawat Tarhim yang bisa diatur 5, 10, atau 15 menit sebelum adzan. Mendukung mode bisu dan file .mp3/.m4a lokal.',
     detail: 'Adzan Subuh · Adzan Mesir · Sholawat Tarhim · File .mp3 / .m4a',
     span: 'lg:col-span-7',
   },
