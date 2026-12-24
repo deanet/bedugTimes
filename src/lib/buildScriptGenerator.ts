@@ -262,14 +262,28 @@ struct HijriCalendarCell: Identifiable, Sendable {
 }
 
 enum AudioMode: String, CaseIterable, Identifiable, Sendable {
-    case adzanJakarta, system, custom, mute
+    case adzanDefault, system, custom, mute
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .adzanJakarta: return "Jakarta"
+        case .adzanDefault: return "Mesir"
         case .system: return "macOS"
         case .custom: return "File"
+        case .mute: return "Bisu"
+        }
+    }
+}
+
+enum FajrAudioMode: String, CaseIterable, Identifiable, Sendable {
+    case defaultFajr, custom, followRegular, mute
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .defaultFajr: return "Subuh"
+        case .custom: return "File"
+        case .followRegular: return "Sama"
         case .mute: return "Bisu"
         }
     }
@@ -640,8 +654,8 @@ final class AdzanAudioController: NSObject, ObservableObject, AVAudioPlayerDeleg
         switch mode {
         case .mute:
             return
-        case .adzanJakarta:
-            if let bundled = Bundle.main.url(forResource: "adzan-jakarta", withExtension: "mp3") {
+        case .adzanDefault:
+            if let bundled = Bundle.main.url(forResource: "adzan-reguler", withExtension: "mp3") {
                 playFileURL(bundled, fallbackSystemSound: systemSoundName)
             } else {
                 play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
@@ -661,6 +675,40 @@ final class AdzanAudioController: NSObject, ObservableObject, AVAudioPlayerDeleg
         case .custom:
             guard let url = customAudioURL, FileManager.default.fileExists(atPath: url.path) else {
                 play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
+                return
+            }
+            playFileURL(url, fallbackSystemSound: systemSoundName)
+        }
+    }
+
+    func playFajr(
+        fajrMode: FajrAudioMode,
+        regularMode: AudioMode,
+        systemSoundName: String,
+        customFajrURL: URL?,
+        customRegularURL: URL?
+    ) {
+        stop()
+        switch fajrMode {
+        case .mute:
+            return
+        case .followRegular:
+            play(mode: regularMode, systemSoundName: systemSoundName, customAudioURL: customRegularURL)
+        case .defaultFajr:
+            if let bundled = Bundle.main.url(forResource: "adzan-subuh", withExtension: "mp3") {
+                playFileURL(bundled, fallbackSystemSound: systemSoundName)
+            } else if let fallbackRegular = Bundle.main.url(forResource: "adzan-reguler", withExtension: "mp3") {
+                playFileURL(fallbackRegular, fallbackSystemSound: systemSoundName)
+            } else {
+                play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
+            }
+        case .custom:
+            guard let url = customFajrURL, FileManager.default.fileExists(atPath: url.path) else {
+                if let bundled = Bundle.main.url(forResource: "adzan-subuh", withExtension: "mp3") {
+                    playFileURL(bundled, fallbackSystemSound: systemSoundName)
+                } else {
+                    play(mode: .system, systemSoundName: systemSoundName, customAudioURL: nil)
+                }
                 return
             }
             playFileURL(url, fallbackSystemSound: systemSoundName)
@@ -848,6 +896,12 @@ final class AdzanStore: ObservableObject {
     @Published var customAudioFileName: String? {
         didSet { UserDefaults.standard.set(customAudioFileName, forKey: "adzan_custom_audio_name") }
     }
+    @Published var fajrAudioMode: FajrAudioMode {
+        didSet { UserDefaults.standard.set(fajrAudioMode.rawValue, forKey: "adzan_fajr_audio_mode") }
+    }
+    @Published var customFajrAudioFileName: String? {
+        didSet { UserDefaults.standard.set(customFajrAudioFileName, forKey: "adzan_custom_fajr_audio_name") }
+    }
     @Published var tarhimMode: TarhimMode {
         didSet { UserDefaults.standard.set(tarhimMode.rawValue, forKey: "adzan_tarhim_mode") }
     }
@@ -878,6 +932,11 @@ final class AdzanStore: ObservableObject {
 
     var customAudioURL: URL? {
         guard let name = customAudioFileName else { return nil }
+        return appSupportDir.appendingPathComponent(name)
+    }
+
+    var customFajrAudioURL: URL? {
+        guard let name = customFajrAudioFileName else { return nil }
         return appSupportDir.appendingPathComponent(name)
     }
 
@@ -950,10 +1009,14 @@ final class AdzanStore: ObservableObject {
             self.preReminderMinutes = defaults.integer(forKey: "adzan_pre_reminder")
         }
 
-        let rawAudio = defaults.string(forKey: "adzan_audio_mode") ?? AudioMode.adzanJakarta.rawValue
-        self.audioMode = AudioMode(rawValue: rawAudio) ?? .adzanJakarta
+        let rawAudio = defaults.string(forKey: "adzan_audio_mode") ?? AudioMode.adzanDefault.rawValue
+        self.audioMode = AudioMode(rawValue: rawAudio) ?? .adzanDefault
         self.systemSoundName = defaults.string(forKey: "adzan_system_sound") ?? "Glass"
         self.customAudioFileName = defaults.string(forKey: "adzan_custom_audio_name")
+
+        let rawFajrAudio = defaults.string(forKey: "adzan_fajr_audio_mode") ?? FajrAudioMode.defaultFajr.rawValue
+        self.fajrAudioMode = FajrAudioMode(rawValue: rawFajrAudio) ?? .defaultFajr
+        self.customFajrAudioFileName = defaults.string(forKey: "adzan_custom_fajr_audio_name")
 
         let rawTarhim = defaults.string(forKey: "adzan_tarhim_mode") ?? TarhimMode.defaultTarhim.rawValue
         self.tarhimMode = TarhimMode(rawValue: rawTarhim) ?? .defaultTarhim
@@ -1174,6 +1237,30 @@ final class AdzanStore: ObservableObject {
         }
     }
 
+    func pickCustomFajrAudioFile() {
+        isShowingModalDialog = true
+        defer { isShowingModalDialog = false }
+        let panel = NSOpenPanel()
+        panel.title = "Pilih File Audio Adzan Subuh (.mp3 / .m4a)"
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.mp3, .mpeg4Audio, .wav, .aiff]
+        NSApp.activate()
+        if panel.runModal() == .OK, let sourceURL = panel.url {
+            let ext = sourceURL.pathExtension.isEmpty ? "mp3" : sourceURL.pathExtension
+            let destName = "custom_adzan_subuh.\(ext)"
+            let destURL = appSupportDir.appendingPathComponent(destName)
+            try? FileManager.default.removeItem(at: destURL)
+            do {
+                try FileManager.default.copyItem(at: sourceURL, to: destURL)
+                customFajrAudioFileName = destName
+                fajrAudioMode = .custom
+            } catch {
+                // ignore copy error
+            }
+        }
+    }
+
     func pickCustomTarhimFile() {
         isShowingModalDialog = true
         defer { isShowingModalDialog = false }
@@ -1200,6 +1287,16 @@ final class AdzanStore: ObservableObject {
 
     func testSound() {
         audioController.play(mode: audioMode, systemSoundName: systemSoundName, customAudioURL: customAudioURL)
+    }
+
+    func testFajrSound() {
+        audioController.playFajr(
+            fajrMode: fajrAudioMode,
+            regularMode: audioMode,
+            systemSoundName: systemSoundName,
+            customFajrURL: customFajrAudioURL,
+            customRegularURL: customAudioURL
+        )
     }
 
     func testTarhim() {
@@ -1406,7 +1503,17 @@ final class AdzanStore: ObservableObject {
                     title: "Masuk Waktu \(prayer.label)",
                     body: "Saatnya sholat \(prayer.label) (\(hhmm) \(selectedLocation.tzShortLabel)) untuk Kec. \(selectedLocation.name)."
                 )
-                audioController.play(mode: audioMode, systemSoundName: systemSoundName, customAudioURL: customAudioURL)
+                if prayer == .subuh {
+                    audioController.playFajr(
+                        fajrMode: fajrAudioMode,
+                        regularMode: audioMode,
+                        systemSoundName: systemSoundName,
+                        customFajrURL: customFajrAudioURL,
+                        customRegularURL: customAudioURL
+                    )
+                } else {
+                    audioController.play(mode: audioMode, systemSoundName: systemSoundName, customAudioURL: customAudioURL)
+                }
             }
         }
     }
@@ -2049,7 +2156,7 @@ struct PopoverContentView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Suara Adzan (Masuk Waktu)")
+                    Text("Suara Adzan (Dzuhur - Isya)")
                         .font(.system(size: 12, weight: .medium))
 
                     Picker("", selection: $store.audioMode) {
@@ -2060,8 +2167,8 @@ struct PopoverContentView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
 
-                    if store.audioMode == .adzanJakarta {
-                        Text("Default: Adzan khas Jakarta (otomatis saat masuk waktu).")
+                    if store.audioMode == .adzanDefault {
+                        Text("Default: Adzan Mesir untuk waktu Dzuhur, Ashar, Maghrib, dan Isya.")
                             .font(.system(size: 10.5))
                             .foregroundStyle(.secondary)
                     } else if store.audioMode == .system {
@@ -2104,6 +2211,70 @@ struct PopoverContentView: View {
                         }
                         .buttonStyle(.bordered)
                         .disabled(store.audioMode == .mute)
+                        .contentShape(Rectangle())
+
+                        Button {
+                            store.stopSound()
+                        } label: {
+                            Label("Hentikan", systemImage: "stop.fill")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(!audioController.isPlaying)
+                        .contentShape(Rectangle())
+                    }
+                }
+
+                Divider().opacity(0.5)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Suara Adzan Subuh (Fajr)")
+                        .font(.system(size: 12, weight: .medium))
+
+                    Picker("", selection: $store.fajrAudioMode) {
+                        ForEach(FajrAudioMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    if store.fajrAudioMode == .defaultFajr {
+                        Text("Default: Adzan Subuh (Fajr) khusus saat masuk waktu Subuh.")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                    } else if store.fajrAudioMode == .followRegular {
+                        Text("Mengikuti pengaturan Suara Adzan reguler di atas.")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                    } else if store.fajrAudioMode == .custom {
+                        HStack(spacing: 8) {
+                            Text(store.customFajrAudioFileName ?? "Belum ada file adzan Subuh")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer()
+                            Button("Pilih .mp3/.m4a") {
+                                store.pickCustomFajrAudioFile()
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        Button {
+                            store.testFajrSound()
+                        } label: {
+                            Label("Tes Subuh", systemImage: "play.fill")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(store.fajrAudioMode == .mute || (store.fajrAudioMode == .followRegular && store.audioMode == .mute))
                         .contentShape(Rectangle())
 
                         Button {
@@ -2499,7 +2670,7 @@ set -euo pipefail
 
 APP_NAME="bedugTimes"
 BUNDLE_ID="com.dgprasetya.bedugtimes"
-VERSION="1.2.0"
+VERSION="1.3.0"
 DESKTOP_DIR="\${HOME}/Desktop"
 DMG_PATH="\${DESKTOP_DIR}/\${APP_NAME}-\${VERSION}.dmg"
 WORK_DIR="\$(mktemp -d /tmp/bedugtimes-macos-build.XXXXXX)"
@@ -2555,9 +2726,9 @@ cat > "\${APP_BUNDLE}/Contents/Info.plist" << 'EOF_PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2.0</string>
+  <string>1.3.0</string>
   <key>CFBundleVersion</key>
-  <string>4</string>
+  <string>5</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>LSUIElement</key>
@@ -2680,15 +2851,23 @@ cp "\${WORK_DIR}/icon_1024.png" "\${ICONSET_DIR}/icon_512x512@2x.png"
 
 iconutil -c icns "\${ICONSET_DIR}" -o "\${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
 
-# 5. Siapkan audio bawaan (Adzan khas Jakarta & Sholawat Tarhim) ke dalam Resources
-echo "[2/6] Menyiapkan audio bawaan (Adzan Jakarta & Sholawat Tarhim)..."
-if [ -n "\${BEDUGTIMES_AUDIO_DIR:-}" ] && [ -f "\${BEDUGTIMES_AUDIO_DIR}/adzan-jakarta.mp3" ]; then
-  cp "\${BEDUGTIMES_AUDIO_DIR}/adzan-jakarta.mp3" "\${APP_BUNDLE}/Contents/Resources/adzan-jakarta.mp3"
+# 5. Siapkan audio bawaan (Adzan Mesir reguler, Adzan Subuh/Fajr, & Sholawat Tarhim) ke dalam Resources
+echo "[2/6] Menyiapkan audio bawaan (Adzan Mesir, Adzan Subuh, & Sholawat Tarhim)..."
+if [ -n "\${BEDUGTIMES_REGULAR_ADZAN_FILE:-}" ] && [ -f "\${BEDUGTIMES_REGULAR_ADZAN_FILE}" ]; then
+  cp "\${BEDUGTIMES_REGULAR_ADZAN_FILE}" "\${APP_BUNDLE}/Contents/Resources/adzan-reguler.mp3"
 else
-  curl -fsSL "https://archive.org/download/AdzanMaghribBahananNgabuburideJakarta26Mei/Adzan%20Maghrib%20Bahanan%20Ngabuburide%20Jakarta%2026%20mei.mp3" \\
-    -o "\${APP_BUNDLE}/Contents/Resources/adzan-jakarta.mp3" 2>/dev/null || true
+  curl -fsSL "https://raw.githubusercontent.com/deanet/bedugTimes/main/public/assets/aistudio/adzan-mesir-3_39e41cdb.mp3" \\
+    -o "\${APP_BUNDLE}/Contents/Resources/adzan-reguler.mp3" 2>/dev/null || true
 fi
-if [ -n "\${BEDUGTIMES_AUDIO_DIR:-}" ] && [ -f "\${BEDUGTIMES_AUDIO_DIR}/sholawat-tarhim.mp3" ]; then
+if [ -n "\${BEDUGTIMES_FAJR_ADZAN_FILE:-}" ] && [ -f "\${BEDUGTIMES_FAJR_ADZAN_FILE}" ]; then
+  cp "\${BEDUGTIMES_FAJR_ADZAN_FILE}" "\${APP_BUNDLE}/Contents/Resources/adzan-subuh.mp3"
+else
+  curl -fsSL "https://raw.githubusercontent.com/deanet/bedugTimes/main/public/assets/aistudio/fajr_128_44_106a7b2c.mp3" \\
+    -o "\${APP_BUNDLE}/Contents/Resources/adzan-subuh.mp3" 2>/dev/null || true
+fi
+if [ -n "\${BEDUGTIMES_TARHIM_FILE:-}" ] && [ -f "\${BEDUGTIMES_TARHIM_FILE}" ]; then
+  cp "\${BEDUGTIMES_TARHIM_FILE}" "\${APP_BUNDLE}/Contents/Resources/sholawat-tarhim.mp3"
+elif [ -n "\${BEDUGTIMES_AUDIO_DIR:-}" ] && [ -f "\${BEDUGTIMES_AUDIO_DIR}/sholawat-tarhim.mp3" ]; then
   cp "\${BEDUGTIMES_AUDIO_DIR}/sholawat-tarhim.mp3" "\${APP_BUNDLE}/Contents/Resources/sholawat-tarhim.mp3"
 else
   curl -fsSL "https://archive.org/download/ShalawatTarhim/Shalawat%20Tarhim.mp3" \\
@@ -2780,12 +2959,12 @@ echo ""
 `;
 }
 
-export const APP_VERSION = '1.2.0';
-export const DMG_FILENAME = `bedugTimes-${APP_VERSION}.dmg`;
+export const APP_VERSION = '1.3.0';
+export const DMG_FILENAME = 'bedugTimes.dmg';
 export const DMG_LATEST_FILENAME = 'bedugTimes.dmg';
-export const DMG_FILE_SIZE_LABEL = '11,2 MB';
+export const DMG_FILE_SIZE_LABEL = '9,8 MB';
 export const DMG_LATEST_DOWNLOAD_URL = `https://github.com/deanet/bedugTimes/releases/latest/download/${DMG_LATEST_FILENAME}`;
-export const DMG_DOWNLOAD_URL = `https://github.com/deanet/bedugTimes/releases/latest/download/${DMG_FILENAME}`;
+export const DMG_DOWNLOAD_URL = DMG_LATEST_DOWNLOAD_URL;
 
 function writeAscii(target: Uint8Array, offset: number, text: string): void {
   for (let i = 0; i < text.length; i++) {

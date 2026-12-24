@@ -48,8 +48,10 @@ import {
   searchIndonesianKecamatan,
 } from '../lib/kemenag';
 import {
-  ADZAN_JAKARTA_URL,
+  ADZAN_FAJR_URL,
+  ADZAN_REGULAR_URL,
   AudioMode,
+  FajrAudioMode,
   MacSystemSound,
   SHOLAWAT_TARHIM_URL,
   TarhimMode,
@@ -148,10 +150,13 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
   const [showHijriInPopover, setShowHijriInPopover] = useState(true);
   const [hotKey, setHotKey] = useState<HotKeyId>('optionA');
   const [preReminderMinutes, setPreReminderMinutes] = useState<number>(10);
-  const [audioMode, setAudioMode] = useState<AudioMode>('adzanJakarta');
+  const [audioMode, setAudioMode] = useState<AudioMode>('adzanDefault');
   const [systemSound, setSystemSound] = useState<MacSystemSound>('Glass');
   const [customAudioName, setCustomAudioName] = useState<string | null>(null);
   const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(null);
+  const [fajrAudioMode, setFajrAudioMode] = useState<FajrAudioMode>('defaultFajr');
+  const [customFajrAudioName, setCustomFajrAudioName] = useState<string | null>(null);
+  const [customFajrAudioUrl, setCustomFajrAudioUrl] = useState<string | null>(null);
   const [tarhimMode, setTarhimMode] = useState<TarhimMode>('defaultTarhim');
   const [tarhimMinutes, setTarhimMinutes] = useState<number>(5);
   const [customTarhimName, setCustomTarhimName] = useState<string | null>(null);
@@ -163,6 +168,7 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
   const [notification, setNotification] = useState<NotificationBanner | null>(null);
   const notifTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fajrFileInputRef = useRef<HTMLInputElement | null>(null);
   const tarhimFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // 1-second clock tick
@@ -261,10 +267,11 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
     return () => {
       soundController.stop();
       if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+      if (customFajrAudioUrl) URL.revokeObjectURL(customFajrAudioUrl);
       if (customTarhimUrl) URL.revokeObjectURL(customTarhimUrl);
       if (notifTimerRef.current) window.clearTimeout(notifTimerRef.current);
     };
-  }, [customAudioUrl, customTarhimUrl]);
+  }, [customAudioUrl, customFajrAudioUrl, customTarhimUrl]);
 
   // Adjusted schedules (applies method ihtiyat + manual per-prayer minute corrections instantly)
   const todaySchedule = useMemo(
@@ -365,15 +372,35 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
       setIsPlayingAudio(false);
       setPlayingTrackLabel(null);
     };
-    if (audioMode === 'adzanJakarta') {
-      setPlayingTrackLabel('Adzan Jakarta');
-      soundController.playAudioUrl(ADZAN_JAKARTA_URL, onDone);
+    if (audioMode === 'adzanDefault') {
+      setPlayingTrackLabel('Adzan Mesir');
+      soundController.playAudioUrl(ADZAN_REGULAR_URL, onDone);
     } else if (audioMode === 'custom' && customAudioUrl) {
       setPlayingTrackLabel('Adzan Lokal');
       soundController.playAudioUrl(customAudioUrl, onDone);
     } else {
       setPlayingTrackLabel(systemSound);
       soundController.playSystemSound(systemSound, onDone);
+    }
+  };
+
+  const handleTestFajrSound = () => {
+    if (fajrAudioMode === 'mute') return;
+    if (fajrAudioMode === 'followRegular') {
+      handleTestSound();
+      return;
+    }
+    setIsPlayingAudio(true);
+    const onDone = () => {
+      setIsPlayingAudio(false);
+      setPlayingTrackLabel(null);
+    };
+    if (fajrAudioMode === 'custom' && customFajrAudioUrl) {
+      setPlayingTrackLabel('Adzan Subuh Lokal');
+      soundController.playAudioUrl(customFajrAudioUrl, onDone);
+    } else {
+      setPlayingTrackLabel('Adzan Subuh (Fajr)');
+      soundController.playAudioUrl(ADZAN_FAJR_URL, onDone);
     }
   };
 
@@ -409,6 +436,16 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
     setAudioMode('custom');
   };
 
+  const handleCustomFajrAudioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (customFajrAudioUrl) URL.revokeObjectURL(customFajrAudioUrl);
+    const url = URL.createObjectURL(file);
+    setCustomFajrAudioUrl(url);
+    setCustomFajrAudioName(file.name);
+    setFajrAudioMode('custom');
+  };
+
   const handleCustomTarhimChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -426,7 +463,11 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
       body: `Jadwal ${nextPrayer.label} untuk Kec. ${selectedLocation.name} pukul ${nextPrayer.time} ${tzShort}.`,
       timeLabel: 'Baru saja',
     });
-    if (audioMode !== 'mute') handleTestSound();
+    if (nextPrayer.key === 'subuh') {
+      if (fajrAudioMode !== 'mute') handleTestFajrSound();
+    } else if (audioMode !== 'mute') {
+      handleTestSound();
+    }
     notifTimerRef.current = window.setTimeout(() => setNotification(null), 5500);
   };
 
@@ -1261,13 +1302,13 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
                         </select>
                       </div>
 
-                      {/* Suara Adzan (Masuk Waktu) */}
+                      {/* Suara Adzan (Dzuhur, Ashar, Maghrib, Isya) */}
                       <div className="space-y-2">
-                        <span className="block font-medium">Suara Adzan (Masuk Waktu)</span>
+                        <span className="block font-medium">Suara Adzan (Dzuhur - Isya)</span>
                         <div className={`grid grid-cols-4 gap-1 rounded-lg p-0.5 ${isDark ? 'bg-white/8' : 'bg-black/6'}`}>
                           {(
                             [
-                              { id: 'adzanJakarta', label: 'Jakarta' },
+                              { id: 'adzanDefault', label: 'Mesir' },
                               { id: 'system', label: 'macOS' },
                               { id: 'custom', label: 'File' },
                               { id: 'mute', label: 'Bisu' },
@@ -1292,9 +1333,9 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
                           ))}
                         </div>
 
-                        {audioMode === 'adzanJakarta' && (
+                        {audioMode === 'adzanDefault' && (
                           <p className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Default: Adzan khas Jakarta (otomatis saat masuk waktu).
+                            Default: Adzan Mesir untuk waktu Dzuhur, Ashar, Maghrib, dan Isya.
                           </p>
                         )}
 
@@ -1360,6 +1401,108 @@ export const MacOSPreview: React.FC<MacOSPreviewProps> = ({ siteTheme }) => {
                               <Play className="h-3 w-3 fill-current" />
                             )}
                             <span>Tes Adzan</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleStopSound}
+                            disabled={!isPlayingAudio}
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
+                              isDark ? 'border-white/15 bg-white/8 hover:bg-white/14' : 'border-black/12 bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            <Square className="h-3 w-3 fill-current" />
+                            <span>Hentikan</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Suara Adzan Subuh (Fajr) */}
+                      <div className={`border-t pt-2.5 space-y-2 ${isDark ? 'border-white/10' : 'border-black/8'}`}>
+                        <span className="block font-medium">Suara Adzan Subuh (Fajr)</span>
+                        <div className={`grid grid-cols-4 gap-1 rounded-lg p-0.5 ${isDark ? 'bg-white/8' : 'bg-black/6'}`}>
+                          {(
+                            [
+                              { id: 'defaultFajr', label: 'Subuh' },
+                              { id: 'custom', label: 'File' },
+                              { id: 'followRegular', label: 'Sama' },
+                              { id: 'mute', label: 'Bisu' },
+                            ] as Array<{ id: FajrAudioMode; label: string }>
+                          ).map((mode) => (
+                            <button
+                              key={mode.id}
+                              type="button"
+                              onClick={() => setFajrAudioMode(mode.id)}
+                              className={`rounded-md py-1 text-[10.5px] font-medium transition-colors ${
+                                fajrAudioMode === mode.id
+                                  ? isDark
+                                    ? 'bg-neutral-700 text-white shadow-xs'
+                                    : 'bg-white text-slate-900 shadow-xs'
+                                  : isDark
+                                  ? 'text-slate-300 hover:text-white'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {mode.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {fajrAudioMode === 'defaultFajr' && (
+                          <p className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            Default: Adzan Subuh (Fajr) khusus saat masuk waktu Subuh.
+                          </p>
+                        )}
+
+                        {fajrAudioMode === 'followRegular' && (
+                          <p className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            Mengikuti pengaturan Suara Adzan reguler di atas.
+                          </p>
+                        )}
+
+                        {fajrAudioMode === 'custom' && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`truncate text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                              {customFajrAudioName ?? 'Belum ada file adzan Subuh'}
+                            </span>
+                            <input
+                              ref={fajrFileInputRef}
+                              type="file"
+                              accept=".mp3,.m4a,.wav,audio/*"
+                              onChange={handleCustomFajrAudioChange}
+                              className="hidden"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => fajrFileInputRef.current?.click()}
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition-colors ${
+                                isDark ? 'border-white/15 bg-white/8 hover:bg-white/14' : 'border-black/12 bg-white hover:bg-slate-50'
+                              }`}
+                            >
+                              <Upload className="h-3 w-3" />
+                              <span>Pilih File</span>
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={handleTestFajrSound}
+                            disabled={
+                              fajrAudioMode === 'mute' ||
+                              (fajrAudioMode === 'followRegular' && audioMode === 'mute')
+                            }
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
+                              isDark ? 'border-white/15 bg-white/8 hover:bg-white/14' : 'border-black/12 bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            {fajrAudioMode === 'mute' ? (
+                              <VolumeX className="h-3.5 w-3.5" />
+                            ) : (
+                              <Play className="h-3 w-3 fill-current" />
+                            )}
+                            <span>Tes Subuh</span>
                           </button>
 
                           <button

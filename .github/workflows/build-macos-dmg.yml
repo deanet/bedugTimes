@@ -50,7 +50,9 @@ jobs:
         env:
           CI: 'true'
           UNIVERSAL_BINARY: '1'
-          BEDUGTIMES_AUDIO_DIR: ${{ github.workspace }}/public/audio
+          BEDUGTIMES_REGULAR_ADZAN_FILE: ${{ github.workspace }}/public/assets/aistudio/adzan-mesir-3_39e41cdb.mp3
+          BEDUGTIMES_FAJR_ADZAN_FILE: ${{ github.workspace }}/public/assets/aistudio/fajr_128_44_106a7b2c.mp3
+          BEDUGTIMES_TARHIM_FILE: ${{ github.workspace }}/public/audio/sholawat-tarhim.mp3
         run: |
           bash ./build-bedugtimes.sh
           mkdir -p dist-dmg

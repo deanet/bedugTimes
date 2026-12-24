@@ -28,7 +28,7 @@ export const DEFAULT_RELEASE: LatestReleaseInfo = {
   releasePageUrl: GITHUB_RELEASES_LATEST_PAGE,
 };
 
-const CACHE_KEY = 'bedugtimes_latest_release_v2';
+const CACHE_KEY = 'bedugtimes_latest_release_v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface CachedRelease {

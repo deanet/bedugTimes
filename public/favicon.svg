@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="512" y1="952" x2="512" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A2924" />
+      <stop offset="55%" stop-color="#0D5C45" />
+      <stop offset="100%" stop-color="#178F6B" />
+    </linearGradient>
+    <mask id="crescent-mask">
+      <rect width="1024" height="1024" fill="black" />
+      <circle cx="505" cy="529" r="225" fill="white" />
+      <circle cx="595" cy="484" r="195" fill="black" />
+    </mask>
+  </defs>
+
+  <!-- macOS AppIcon squircle background -->
+  <rect x="72" y="72" width="880" height="880" rx="196" fill="url(#bg)" />
+  <rect
+    x="72"
+    y="72"
+    width="880"
+    height="880"
+    rx="196"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-opacity="0.18"
+    stroke-width="8"
+  />
+
+  <!-- Crescent moon matching AppIcon.icns -->
+  <rect width="1024" height="1024" fill="#F5FCF7" mask="url(#crescent-mask)" />
+
+  <!-- 4-pointed star matching AppIcon.icns -->
+  <polygon
+    points="723,384 667.7,396.7 655,452 642.3,396.7 587,384 642.3,371.3 655,316 667.7,371.3"
+    fill="#D9FAEB"
+    fill-opacity="0.96"
+  />
+</svg>

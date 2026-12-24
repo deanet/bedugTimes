@@ -49,10 +49,10 @@ const CAPABILITIES = [
   },
   {
     number: '04.',
-    title: 'Adzan Khas Jakarta & Sholawat Tarhim',
+    title: 'Adzan Subuh (Fajr), Adzan Mesir & Sholawat Tarhim',
     description:
-      'Dilengkapi audio default Adzan khas Jakarta saat masuk waktu sholat, serta Sholawat Tarhim yang bisa diatur 5, 10, atau 15 menit sebelum adzan. Tersedia juga mode bisu, nada bawaan macOS, atau file .mp3/.m4a lokal.',
-    detail: 'Adzan Jakarta · Sholawat Tarhim · Notifikasi macOS · File .mp3 / .m4a',
+      'Dilengkapi pengaturan audio terpisah untuk Adzan Subuh (Fajr), Adzan Mesir untuk waktu Dzuhur sampai Isya, serta Sholawat Tarhim yang bisa diatur 5, 10, atau 15 menit sebelum adzan. Mendukung nada bawaan macOS, mode bisu, dan file .mp3/.m4a lokal.',
+    detail: 'Adzan Subuh · Adzan Mesir · Sholawat Tarhim · File .mp3 / .m4a',
     span: 'lg:col-span-7',
   },
 ];
@@ -64,9 +64,9 @@ const FAQ_ITEMS = [
       'Ya. bedugTimes menghitung jadwal sholat berdasarkan koordinat area Kecamatan memakai standar Kemenag RI (Subuh 20 derajat dan Isya 18 derajat), lengkap dengan opsi Ihtiyat +2 menit, pilihan Madzhab Syafi’i atau Hanafi, dan koreksi menit manual per waktu sholat.',
   },
   {
-    question: 'Apakah tersedia suara Adzan khas Jakarta dan Sholawat Tarhim?',
+    question: 'Apakah tersedia suara Adzan Subuh (Fajr) terpisah dan Sholawat Tarhim?',
     answer:
-      'Ya. bedugTimes menyertakan audio default Adzan khas Jakarta saat masuk waktu sholat serta opsi Sholawat Tarhim yang bisa diatur 5, 10, atau 15 menit sebelum adzan. Anda juga tetap bisa memilih nada bawaan macOS atau file audio .mp3/.m4a sendiri.',
+      'Ya. bedugTimes menyertakan pengaturan audio khusus Adzan Subuh (Fajr), Adzan Mesir untuk waktu Dzuhur hingga Isya, serta Sholawat Tarhim yang bisa diatur 5, 10, atau 15 menit sebelum adzan. Setiap bagian juga mendukung file audio .mp3/.m4a pilihan Anda sendiri.',
   },
   {
     question: 'Apakah bedugTimes mendukung Apple Silicon dan Intel Mac?',
@@ -220,9 +220,13 @@ export default function App() {
             href="#pratinjau"
             className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap shrink-0 dark:text-white"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-700 text-white dark:bg-emerald-600">
-              <Moon className="h-3.5 w-3.5 fill-current" />
-            </span>
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={28}
+              height={28}
+              className="h-7 w-7 shrink-0"
+            />
             <span>bedugTimes</span>
           </a>
 
@@ -317,8 +321,9 @@ export default function App() {
                 <strong className="text-slate-900 dark:text-white">bedugTimes</strong> menampilkan
                 jadwal sholat macOS yang akurat hingga tingkat{' '}
                 <strong className="text-slate-900 dark:text-white">Kecamatan</strong> sesuai standar
-                Kemenag RI. Lengkap dengan audio{' '}
-                <strong className="text-slate-900 dark:text-white">Adzan khas Jakarta</strong>,{' '}
+                Kemenag RI. Lengkap dengan audio khusus{' '}
+                <strong className="text-slate-900 dark:text-white">Adzan Subuh (Fajr)</strong>,{' '}
+                <strong className="text-slate-900 dark:text-white">Adzan Mesir</strong>,{' '}
                 <strong className="text-slate-900 dark:text-white">Sholawat Tarhim</strong> sebelum
                 adzan, dan <strong className="text-slate-900 dark:text-white">Tanggalan Hijriyah</strong>.
                 Cukup unduh{' '}
@@ -402,10 +407,10 @@ export default function App() {
                 </div>
                 <div>
                   <p className="font-mono text-lg font-semibold text-slate-950 tabular-nums dark:text-white">
-                    Tarhim
+                    Fajr
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    &amp; Adzan Jakarta
+                    Adzan &amp; Tarhim
                   </p>
                 </div>
                 <div>
@@ -492,8 +497,8 @@ export default function App() {
                   Tentang bedugTimes untuk macOS
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                  Jawaban singkat mengenai standar Kemenag RI, audio Adzan Jakarta dan Sholawat
-                  Tarhim, serta kompatibilitas perangkat Mac.
+                  Jawaban singkat mengenai standar Kemenag RI, audio Adzan Subuh (Fajr), Adzan
+                  Mesir, Sholawat Tarhim, serta kompatibilitas perangkat Mac.
                 </p>
               </div>
 

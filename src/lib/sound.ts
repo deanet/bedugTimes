@@ -1,8 +1,10 @@
-export type AudioMode = 'adzanJakarta' | 'system' | 'custom' | 'mute';
+export type AudioMode = 'adzanDefault' | 'system' | 'custom' | 'mute';
+export type FajrAudioMode = 'defaultFajr' | 'custom' | 'followRegular' | 'mute';
 export type TarhimMode = 'off' | 'defaultTarhim' | 'custom';
 export type MacSystemSound = 'Glass' | 'Ping' | 'Hero' | 'Purr' | 'Sosumi';
 
-export const ADZAN_JAKARTA_URL = '/audio/adzan-jakarta.mp3';
+export const ADZAN_REGULAR_URL = '/assets/aistudio/adzan-mesir-3_39e41cdb.mp3';
+export const ADZAN_FAJR_URL = '/assets/aistudio/fajr_128_44_106a7b2c.mp3';
 export const SHOLAWAT_TARHIM_URL = '/audio/sholawat-tarhim.mp3';
 
 class PreviewSoundController {
