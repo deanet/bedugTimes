@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { MacOSPreview } from './components/MacOSPreview';
+import { NgadiminDashboard } from './components/NgadiminDashboard';
 import {
   DEFAULT_RELEASE,
   fetchLatestGithubRelease,
@@ -98,19 +99,34 @@ export default function App() {
     }
     return 'light';
   });
+  const [pathname, setPathname] = useState<string>(() => window.location.pathname);
   const [downloadState, setDownloadState] = useState<'idle' | 'downloading' | 'done'>('idle');
   const [downloadCount, setDownloadCount] = useState<number | null>(null);
   const [justIncremented, setJustIncremented] = useState(false);
   const [qrisModalOpen, setQrisModalOpen] = useState(false);
   const [release, setRelease] = useState<LatestReleaseInfo>(DEFAULT_RELEASE);
 
+  const isNgadiminRoute = pathname === '/ngadimin' || pathname.startsWith('/ngadimin/');
+
   useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateHome = () => {
+    window.history.pushState({}, '', '/');
+    setPathname('/');
+  };
+
+  useEffect(() => {
+    if (isNgadiminRoute) return;
     const controller = new AbortController();
     fetchLatestGithubRelease(controller.signal).then((latest) => {
       setRelease(latest);
     });
     return () => controller.abort();
-  }, []);
+  }, [isNgadiminRoute]);
 
   // Sync light/dark class on <html> and persist preference
   useEffect(() => {
@@ -125,6 +141,7 @@ export default function App() {
 
   // Sync canonical URL & og:url dynamically for Cloud Run / custom domain SEO
   useEffect(() => {
+    if (isNgadiminRoute) return;
     const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
 
     let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
@@ -142,7 +159,7 @@ export default function App() {
       document.head.appendChild(ogUrl);
     }
     ogUrl.content = canonicalUrl;
-  }, []);
+  }, [isNgadiminRoute]);
 
   // Close QRIS modal on Escape key
   useEffect(() => {
@@ -155,6 +172,7 @@ export default function App() {
   }, [qrisModalOpen]);
 
   useEffect(() => {
+    if (isNgadiminRoute) return;
     const unsubscribe = subscribeDownloadCount(
       (count) => {
         setDownloadCount(count);
@@ -164,7 +182,7 @@ export default function App() {
       }
     );
     return unsubscribe;
-  }, []);
+  }, [isNgadiminRoute]);
 
   const handleDownloadDmg = async () => {
     setDownloadState('downloading');
@@ -173,6 +191,26 @@ export default function App() {
     setDownloadCount((prev) => (prev === null ? 1 : prev + 1));
     setJustIncremented(true);
     window.setTimeout(() => setJustIncremented(false), 1800);
+
+    // Record server-side download telemetry (IP, country, browser, OS) independently of Firebase client config
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      void fetch('/api/analytics/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          version: release.version,
+          filename: release.filename,
+          referrer: document.referrer || '',
+          language: navigator.language || '',
+          timezone: tz,
+          screen: `${window.screen.width}x${window.screen.height}`,
+        }),
+      });
+    } catch {
+      // Do not block download if telemetry request fails
+    }
 
     try {
       await incrementDownloadCount();
@@ -189,6 +227,16 @@ export default function App() {
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
+
+  if (isNgadiminRoute) {
+    return (
+      <NgadiminDashboard
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onNavigateHome={navigateHome}
+      />
+    );
+  }
 
   const handleSaveQris = async () => {
     try {
