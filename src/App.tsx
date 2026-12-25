@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { MacOSPreview } from './components/MacOSPreview';
-import { NgadiminDashboard } from './components/NgadiminDashboard';
+import { NgadiminDashboard, type AdminSessionState } from './components/NgadiminDashboard';
 import {
   DEFAULT_RELEASE,
   fetchLatestGithubRelease,
@@ -100,6 +100,7 @@ export default function App() {
     return 'light';
   });
   const [pathname, setPathname] = useState<string>(() => window.location.pathname);
+  const [adminSession, setAdminSession] = useState<AdminSessionState | null>(null);
   const [downloadState, setDownloadState] = useState<'idle' | 'downloading' | 'done'>('idle');
   const [downloadCount, setDownloadCount] = useState<number | null>(null);
   const [justIncremented, setJustIncremented] = useState(false);
@@ -234,6 +235,8 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onNavigateHome={navigateHome}
+        session={adminSession}
+        onSessionChange={setAdminSession}
       />
     );
   }

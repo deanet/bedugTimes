@@ -176,6 +176,97 @@ function buildDailySeries(items: DownloadEventRecord[], days: number) {
   }));
 }
 
+const SESSION_COOKIE_NAME = 'ngadimin_session';
+
+function parseCookieHeader(header: string | undefined): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!header) return result;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) result[key] = val;
+  }
+  return result;
+}
+
+function isSecureRequest(req: Request): boolean {
+  const proto = req.headers['x-forwarded-proto'];
+  const protoStr = Array.isArray(proto) ? proto[0] : proto || '';
+  return req.secure || protoStr.toLowerCase().includes('https');
+}
+
+function setSessionCookie(req: Request, res: Response, token: string): void {
+  const maxAgeSec = Math.floor(TOKEN_TTL_MS / 1000);
+  if (isSecureRequest(req)) {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/api/ngadimin; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=None; Partitioned`
+    );
+  } else {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/api/ngadimin; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax`
+    );
+  }
+}
+
+function clearSessionCookie(req: Request, res: Response): void {
+  if (isSecureRequest(req)) {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=; Path=/api/ngadimin; Max-Age=0; HttpOnly; Secure; SameSite=None; Partitioned`
+    );
+  } else {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=; Path=/api/ngadimin; Max-Age=0; HttpOnly; SameSite=Lax`
+    );
+  }
+}
+
+function passesCsrfCheck(req: Request): boolean {
+  const requestedWith = req.headers['x-requested-with'];
+  if (requestedWith === 'XMLHttpRequest') return true;
+  const origin = req.headers.origin;
+  const hostHeader = req.headers['x-forwarded-host'] || req.headers.host;
+  const expectedHost = (Array.isArray(hostHeader) ? hostHeader[0] : hostHeader || '')
+    .split(',')[0]
+    ?.trim()
+    .toLowerCase();
+  if (typeof origin === 'string' && expectedHost) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (originHost === expectedHost) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function extractSessionFromRequest(req: Request): { payload: SessionPayload; viaCookie: boolean } | null {
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    const payload = verifySessionToken(token);
+    if (payload) return { payload, viaCookie: false };
+  }
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const cookieRaw = cookies[SESSION_COOKIE_NAME];
+  if (cookieRaw) {
+    try {
+      const decoded = decodeURIComponent(cookieRaw);
+      const payload = verifySessionToken(decoded);
+      if (payload) return { payload, viaCookie: true };
+    } catch {
+      // ignore malformed cookie
+    }
+  }
+  return null;
+}
+
 interface AuthedRequest extends Request {
   adminSession?: SessionPayload;
 }
@@ -184,18 +275,19 @@ function requireAdminAuth(req: AuthedRequest, res: Response, next: NextFunction)
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
 
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
+  const extracted = extractSessionFromRequest(req);
+  if (!extracted) {
     res.status(401).json({ error: 'Sesi tidak valid atau sudah berakhir.' });
     return;
   }
-  const token = authHeader.slice(7).trim();
-  const payload = verifySessionToken(token);
-  if (!payload) {
-    res.status(401).json({ error: 'Sesi tidak valid atau sudah berakhir.' });
+
+  const isMutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase());
+  if (extracted.viaCookie && isMutating && !passesCsrfCheck(req)) {
+    res.status(403).json({ error: 'Permintaan ditolak oleh validasi asal.' });
     return;
   }
-  req.adminSession = payload;
+
+  req.adminSession = extracted.payload;
   next();
 }
 
@@ -262,6 +354,21 @@ async function startServer() {
     res.json(status);
   });
 
+  // Check if the caller already has a valid HttpOnly session cookie or Bearer token
+  app.get('/api/ngadimin/session', (req: Request, res: Response) => {
+    const extracted = extractSessionFromRequest(req);
+    if (!extracted) {
+      res.json({ authenticated: false });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      username: extracted.payload.sub,
+      expiresAt: extracted.payload.exp,
+      source: getAdminConfigStatus().source,
+    });
+  });
+
   // One-time first-run setup when ADMIN_USERNAME & ADMIN_PASSWORD env vars are not set yet
   app.post('/api/ngadimin/setup', (req: Request, res: Response) => {
     const ip = getClientIp(req);
@@ -293,6 +400,7 @@ async function startServer() {
     }
 
     const session = signSessionToken(username);
+    setSessionCookie(req, res, session.token);
     res.status(201).json({
       token: session.token,
       expiresAt: session.expiresAt,
@@ -328,6 +436,7 @@ async function startServer() {
     }
 
     const session = signSessionToken(username);
+    setSessionCookie(req, res, session.token);
     res.json({
       token: session.token,
       expiresAt: session.expiresAt,
@@ -341,6 +450,7 @@ async function startServer() {
     if (req.adminSession?.jti) {
       revokedTokens.add(req.adminSession.jti);
     }
+    clearSessionCookie(req, res);
     res.json({ ok: true });
   });
 

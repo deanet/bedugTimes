@@ -64,10 +64,18 @@ interface AnalyticsResponse {
   events: DownloadEventItem[];
 }
 
+export interface AdminSessionState {
+  authenticated: boolean;
+  token: string | null;
+  username: string;
+}
+
 interface NgadiminDashboardProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onNavigateHome: () => void;
+  session: AdminSessionState | null;
+  onSessionChange: (next: AdminSessionState | null) => void;
 }
 
 function formatDateTimeId(iso: string): string {
@@ -150,10 +158,12 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
   theme,
   onToggleTheme,
   onNavigateHome,
+  session,
+  onSessionChange,
 }) => {
-  // Keep session token strictly in React state memory (never localStorage or sessionStorage)
-  const [token, setToken] = useState<string | null>(null);
-  const [adminUser, setAdminUser] = useState<string>('');
+  const isAuthenticated = Boolean(session?.authenticated);
+  const token = session?.token ?? null;
+  const adminUser = session?.username ?? '';
   const [configStatus, setConfigStatus] = useState<{
     loading: boolean;
     configured: boolean;
@@ -180,6 +190,18 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
 
+  const buildAuthHeaders = useCallback(
+    (includeJson = false): Record<string, string> => {
+      const headers: Record<string, string> = {
+        'X-Requested-With': 'XMLHttpRequest',
+      };
+      if (includeJson) headers['Content-Type'] = 'application/json';
+      if (token) headers.Authorization = `Bearer ${token}`;
+      return headers;
+    },
+    [token]
+  );
+
   // Prevent search engines from indexing /ngadimin
   useEffect(() => {
     const prevTitle = document.title;
@@ -201,20 +223,40 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
     };
   }, []);
 
-  // Load initial admin configuration state
+  // Load initial admin configuration state and restore HttpOnly cookie session if present
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/ngadimin/status', { cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data: { configured?: boolean; source?: 'env' | 'setup' | 'none' }) => {
-        if (!cancelled) {
+    Promise.all([
+      fetch('/api/ngadimin/status', { cache: 'no-store', credentials: 'same-origin' }).then((r) =>
+        r.json()
+      ),
+      isAuthenticated
+        ? Promise.resolve(null)
+        : fetch('/api/ngadimin/session', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          }).then((r) => r.json()),
+    ])
+      .then(
+        ([statusData, sessionData]: [
+          { configured?: boolean; source?: 'env' | 'setup' | 'none' },
+          { authenticated?: boolean; username?: string } | null
+        ]) => {
+          if (cancelled) return;
           setConfigStatus({
             loading: false,
-            configured: Boolean(data.configured),
-            source: data.source || 'none',
+            configured: Boolean(statusData?.configured),
+            source: statusData?.source || 'none',
           });
+          if (sessionData?.authenticated && sessionData.username) {
+            onSessionChange({
+              authenticated: true,
+              token: null,
+              username: sessionData.username,
+            });
+          }
         }
-      })
+      )
       .catch(() => {
         if (!cancelled) {
           setConfigStatus({ loading: false, configured: true, source: 'none' });
@@ -223,19 +265,20 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isAuthenticated, onSessionChange]);
 
   const fetchAnalytics = useCallback(
-    async (activeToken: string, rangeDays: 7 | 14 | 30) => {
+    async (rangeDays: 7 | 14 | 30) => {
       setLoadingData(true);
       setDataError(null);
       try {
         const res = await fetch(`/api/ngadimin/analytics?days=${rangeDays}`, {
-          headers: { Authorization: `Bearer ${activeToken}` },
+          headers: buildAuthHeaders(),
+          credentials: 'same-origin',
           cache: 'no-store',
         });
         if (res.status === 401) {
-          setToken(null);
+          onSessionChange(null);
           setAnalytics(null);
           setAuthError('Sesi admin sudah berakhir. Silakan masuk kembali.');
           return;
@@ -245,21 +288,20 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
         }
         const payload = (await res.json()) as AnalyticsResponse;
         setAnalytics(payload);
-        setAdminUser(payload.adminUser || adminUser);
       } catch (err) {
         setDataError(err instanceof Error ? err.message : 'Gagal memuat data analitik.');
       } finally {
         setLoadingData(false);
       }
     },
-    [adminUser]
+    [buildAuthHeaders, onSessionChange]
   );
 
   useEffect(() => {
-    if (token) {
-      void fetchAnalytics(token, days);
+    if (isAuthenticated) {
+      void fetchAnalytics(days);
     }
-  }, [token, days, fetchAnalytics]);
+  }, [isAuthenticated, days, fetchAnalytics]);
 
   const handleSetupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -272,7 +314,11 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
     try {
       const res = await fetch('/api/ngadimin/setup', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
         body: JSON.stringify({ username: username.trim(), password }),
       });
       const data = (await res.json()) as {
@@ -286,8 +332,11 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
         return;
       }
       setConfigStatus({ loading: false, configured: true, source: data.source || 'setup' });
-      setAdminUser(data.username || username.trim());
-      setToken(data.token);
+      onSessionChange({
+        authenticated: true,
+        token: data.token,
+        username: data.username || username.trim(),
+      });
       setPassword('');
       setConfirmPassword('');
     } catch {
@@ -304,7 +353,11 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
     try {
       const res = await fetch('/api/ngadimin/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
         body: JSON.stringify({ username: username.trim(), password }),
       });
       const data = (await res.json()) as {
@@ -316,8 +369,11 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
         setAuthError(data.error || 'Username atau kata sandi salah.');
         return;
       }
-      setAdminUser(data.username || username.trim());
-      setToken(data.token);
+      onSessionChange({
+        authenticated: true,
+        token: data.token,
+        username: data.username || username.trim(),
+      });
       setPassword('');
     } catch {
       setAuthError('Tidak dapat terhubung ke server.');
@@ -327,28 +383,27 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
   };
 
   const handleLogout = async () => {
-    const active = token;
-    setToken(null);
+    const headers = buildAuthHeaders();
+    onSessionChange(null);
     setAnalytics(null);
-    setAdminUser('');
-    if (active) {
-      try {
-        await fetch('/api/ngadimin/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${active}` },
-        });
-      } catch {
-        // ignore network error on logout
-      }
+    try {
+      await fetch('/api/ngadimin/logout', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+      });
+    } catch {
+      // ignore network error on logout
     }
   };
 
   const handleExportCsv = async () => {
-    if (!token || exportingCsv) return;
+    if (!isAuthenticated || exportingCsv) return;
     setExportingCsv(true);
     try {
       const res = await fetch('/api/ngadimin/export.csv', {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: buildAuthHeaders(),
+        credentials: 'same-origin',
       });
       if (!res.ok) throw new Error('Gagal mengekspor CSV');
       const blob = await res.blob();
@@ -368,14 +423,15 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
   };
 
   const handleDeleteRow = async (id: string) => {
-    if (!token) return;
+    if (!isAuthenticated) return;
     try {
       const res = await fetch(`/api/ngadimin/events/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: buildAuthHeaders(),
+        credentials: 'same-origin',
       });
       if (res.ok) {
-        void fetchAnalytics(token, days);
+        void fetchAnalytics(days);
       }
     } catch {
       setDataError('Gagal menghapus log.');
@@ -383,15 +439,16 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
   };
 
   const handleClearAllLogs = async () => {
-    if (!token) return;
+    if (!isAuthenticated) return;
     setConfirmClearOpen(false);
     try {
       const res = await fetch('/api/ngadimin/clear', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: buildAuthHeaders(),
+        credentials: 'same-origin',
       });
       if (res.ok) {
-        void fetchAnalytics(token, days);
+        void fetchAnalytics(days);
       }
     } catch {
       setDataError('Gagal membersihkan log.');
@@ -430,7 +487,7 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
   }, [analytics]);
 
   // Auth Gate (Setup or Login)
-  if (!token) {
+  if (!isAuthenticated) {
     const isFirstRunSetup = !configStatus.loading && !configStatus.configured;
 
     return (
@@ -638,7 +695,7 @@ export const NgadiminDashboard: React.FC<NgadiminDashboardProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => token && void fetchAnalytics(token, days)}
+              onClick={() => isAuthenticated && void fetchAnalytics(days)}
               disabled={loadingData}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 whitespace-nowrap transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-800 dark:bg-[#12161C] dark:text-slate-200 dark:hover:bg-slate-800"
             >
